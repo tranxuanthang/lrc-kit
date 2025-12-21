@@ -1,12 +1,18 @@
 export interface Lyric {
     timestamp: number;
+    wordTimestamps?: {
+        timestamp: number;
+        content: string;
+    }[];
+    rawContent?: string;
     content: string;
 }
 export interface CombineLyric {
     timestamps: number[];
+    rawContent: string;
     content: string;
 }
-export declare type Info = Record<string, string>;
+export type Info = Record<string, string>;
 export declare function padZero(num: number | string, size?: number): string;
 /**
  * get lrc time string
@@ -16,7 +22,7 @@ export declare function padZero(num: number | string, size?: number): string;
  * @param timestamp second timestamp
  */
 export declare function timestampToString(timestamp: number): string;
-export declare type LineFormat = '\r\n' | '\r' | '\n';
+export type LineFormat = '\r\n' | '\r' | '\n';
 export interface ToStringOptions {
     combine: boolean;
     sort: boolean;
@@ -29,7 +35,13 @@ export declare class Lrc {
      * parse lrc text and return a Lrc object
      */
     static parse(text: string): Lrc;
+    /**
+     * apply offset time to each lyric timestamp
+     */
     offset(offsetTime: number): void;
+    /**
+     * clone an entire Lrc object
+     */
     clone(): Lrc;
     /**
      * get lrc text

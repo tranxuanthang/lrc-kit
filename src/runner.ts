@@ -3,11 +3,13 @@ import { Lrc } from './lrc';
 export class Runner {
   offset: boolean;
   _currentIndex: number;
+  _currentWordIndex: number[];
   lrc!: Lrc;
 
   constructor(lrc: Lrc = new Lrc(), offset: boolean = true) {
     this.offset = offset;
     this._currentIndex = -1;
+    this._currentWordIndex = [];
     this.setLrc(lrc);
   }
 
@@ -43,7 +45,9 @@ export class Runner {
     } else if (this._currentIndex < -1) {
       this._currentIndex = -1;
     }
-    this._currentIndex = this._findIndex2(timestamp);
+    const [index, wordIndex] = this._findIndex2(timestamp);
+    this._currentIndex = index;
+    this._currentWordIndex = wordIndex;
   }
 
   _findIndex(timestamp: number, startIndex: number): number {
@@ -72,12 +76,13 @@ export class Runner {
     }
   }
 
-  _findIndex2(timestamp: number): number {
+  _findIndex2(timestamp: number): [number, number[]] {
     let currentIndex = -1;
+    let currentWordIndex = [];
     let largestTimestamp = -1.0;
 
     for (const [key, line] of this.lrc.lyrics.entries()) {
-      if (line.timestamp <= largestTimestamp) {
+      if (line.timestamp < largestTimestamp) {
         break;
       }
       if (line.timestamp <= timestamp) {
@@ -88,8 +93,16 @@ export class Runner {
         break;
       }
     }
+    const line = this.lrc.lyrics[currentIndex];
+    if (currentIndex >= 0 && line.wordTimestamps) {
+      for (const [key, wordT] of line.wordTimestamps.entries()) {
+        if (wordT.timestamp <= timestamp) {
+          currentWordIndex.push(key);
+        }
+      }
+    }
 
-    return currentIndex;
+    return [currentIndex, currentWordIndex];
   }
 
   getInfo() {
@@ -110,6 +123,10 @@ export class Runner {
 
   curIndex() {
     return this._currentIndex;
+  }
+
+  curWordIndex() {
+    return this._currentWordIndex;
   }
 
   curLyric() {

@@ -2,11 +2,14 @@ import { parseLine, LineType } from './line-parser';
 
 export interface Lyric {
   timestamp: number;
+  wordTimestamps?: {timestamp: number, content: string}[];
+  rawContent: string;
   content: string;
 }
 
 export interface CombineLyric {
   timestamps: number[];
+  rawContent: string;
   content: string;
 }
 
@@ -26,7 +29,7 @@ export function padZero(num: number | string, size: number = 2): string {
  */
 export function timestampToString(timestamp: number): string {
   return `${padZero(Math.floor(timestamp / 60))}:${padZero(
-    (timestamp % 60).toFixed(2),
+    (timestamp % 60).toFixed(2)
   )}`;
 }
 
@@ -41,6 +44,7 @@ export interface ToStringOptions {
 export class Lrc {
   info: Info = {};
   lyrics: Lyric[] = [];
+  plain: string = "";
 
   /**
    * parse lrc text and return a Lrc object
@@ -48,6 +52,8 @@ export class Lrc {
   static parse(text: string) {
     const lyrics: Lyric[] = [];
     const info: Info = {};
+    let plain: string = "";
+
     text
       .split(/\r\n|[\n\r]/g)
       .map((line) => {
@@ -59,23 +65,32 @@ export class Lrc {
             info[line.key] = line.value;
             break;
           case LineType.TIME:
-            line.timestamps.forEach((timestamp) => {
+            line.timestamps.forEach((timestamp, index) => {
               lyrics.push({
                 timestamp: timestamp,
+                wordTimestamps: line.wordTimestamps,
+                rawContent: line.rawContent,
                 content: line.content,
               });
+
+              plain += `${line.content}\n`;
             });
             break;
           default:
             break;
         }
       });
+
     var lrc = new this();
     lrc.lyrics = lyrics;
     lrc.info = info;
+    lrc.plain = plain;
     return lrc;
   }
 
+  /**
+   * apply offset time to each lyric timestamp
+   */
   offset(offsetTime: number) {
     this.lyrics.forEach((lyric) => {
       lyric.timestamp += offsetTime;
@@ -85,6 +100,9 @@ export class Lrc {
     });
   }
 
+  /**
+   * clone an entire Lrc object
+   */
   clone() {
     function clonePlainObject<T extends Record<any, any>>(obj: T) {
       const newObj: T = {} as T;
@@ -117,7 +135,7 @@ export class Lrc {
     opts.sort = 'sort' in opts ? opts.sort : true;
 
     const lines: string[] = [],
-      lyricsMap: Record<string, number[]> = {},
+      lyricsMap: Record<string, [[number], string]> = {},
       lyricsList: CombineLyric[] = [];
 
     // generate info
@@ -129,9 +147,9 @@ export class Lrc {
       // uniqueness
       this.lyrics.forEach((lyric) => {
         if (lyric.content in lyricsMap) {
-          lyricsMap[lyric.content].push(lyric.timestamp);
+          lyricsMap[lyric.content][0].push(lyric.timestamp);
         } else {
-          lyricsMap[lyric.content] = [lyric.timestamp];
+          lyricsMap[lyric.content] = [[lyric.timestamp], lyric.rawContent!];
         }
       });
 
@@ -141,7 +159,8 @@ export class Lrc {
           lyricsMap[content].sort();
         }
         lyricsList.push({
-          timestamps: lyricsMap[content],
+          timestamps: lyricsMap[content][0],
+          rawContent: lyricsMap[content][1],
           content: content,
         });
       }
@@ -155,7 +174,7 @@ export class Lrc {
         lines.push(
           `[${lyric.timestamps
             .map((timestamp) => timestampToString(timestamp))
-            .join('][')}]${lyric.content || ''}`,
+            .join('][')}]${lyric.rawContent || ''}`,
         );
       });
     } else {
